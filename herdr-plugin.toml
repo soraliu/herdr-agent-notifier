@@ -1,8 +1,8 @@
 id = "soraliu.agent-notifier"
 name = "Agent Notifier"
-version = "0.7.0"
+version = "0.8.0"
 min_herdr_version = "0.9.0"
-description = "Raise workspaces on completion or input requests. Alt+o toggles recent agents and notifications."
+description = "Alt+o toggles recent agents and notifications."
 platforms = ["linux", "macos"]
 
 [[events]]

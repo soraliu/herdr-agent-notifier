@@ -206,7 +206,7 @@ async function enrichEntry(paneId, seq) {
     }
   }
 
-  const updated = mutateState((state) => {
+  mutateState((state) => {
     const entry = (state.notifications || []).find((n) => n.pane_id === paneId);
     if (entry?.seq !== seq) return;
     state.seq += 1;
@@ -227,24 +227,6 @@ async function enrichEntry(paneId, seq) {
     if (sessionName) entry.session_name = sessionName;
     if (sessionId) entry.session = sessionId;
   });
-  if (updated.notifications.at(-1)?.seq !== seq) return;
-  const id = agent?.workspace_id || pane?.workspace_id;
-  const target = workspaces.find(w => w.workspace_id === id);
-  if (!target || target === workspaces[0]) return;
-
-  // 和 Herdr 侧栏一致，只有主目录和 linked worktree 同时存在时才成组。
-  const key = target.worktree?.repo_key;
-  const group = key ? workspaces.filter(w => w.worktree?.repo_key === key) : [];
-  if (group.some(w => w.worktree.is_linked_worktree) &&
-      group.some(w => !w.worktree.is_linked_worktree)) {
-    if (group[0] === workspaces[0]) return;
-    await rpc("workspace.move_block", {
-      workspace_ids: group.map(w => w.workspace_id),
-      before_workspace_id: workspaces[0].workspace_id,
-    });
-  } else {
-    await rpc("workspace.move", { workspace_id: id, insert_index: 0 });
-  }
 }
 
 main();

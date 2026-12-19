@@ -17,7 +17,8 @@ async function fixture(t, workspaces = ["a", "b", "c"].map(workspace_id => ({ wo
       if (!input.includes("\n")) return;
       const { id, method, params } = JSON.parse(input);
       if (method !== "session.snapshot") calls.push({ method, params });
-      const reply = () => socket.end(JSON.stringify({ id, result: { snapshot } }) + "\n");
+      const response = JSON.stringify({ id, result: { snapshot } }) + "\n";
+      const reply = () => socket.end(response);
       if (method === "session.snapshot" && holdSnapshot) {
         holdSnapshot(reply);
         holdSnapshot = null;
@@ -44,13 +45,16 @@ async function fixture(t, workspaces = ["a", "b", "c"].map(workspace_id => ({ wo
   return { send, calls, snapshot, pause: () => new Promise(resolve => { holdSnapshot = resolve; }) };
 }
 
-test("完成时只置顶所在 workspace，不切焦点", async t => {
-  const { send, calls } = await fixture(t);
-  assert.equal((await send("done"))[0].status, "done");
-  assert.deepEqual(calls, [{ method: "workspace.move", params: { workspace_id: "c", insert_index: 0 } }]);
+test("完成时保留通知和 pane 标题，不移动 workspace 或切焦点", async t => {
+  const { send, calls, snapshot } = await fixture(t);
+  snapshot.panes[0].terminal_title = "test pane";
+  const [entry] = await send("done");
+  assert.equal(entry.status, "done");
+  assert.equal(entry.pane_title, "test pane");
+  assert.deepEqual(calls, []);
 });
 
-test("受阻时连同主 workspace 和其他 worktree 一起置顶", async t => {
+test("受阻时保留通知，不移动 worktree 分组", async t => {
   const { send, calls } = await fixture(t, [
     { workspace_id: "a" },
     { workspace_id: "b", worktree: { repo_key: "repo", is_linked_worktree: false } },
@@ -59,8 +63,7 @@ test("受阻时连同主 workspace 和其他 worktree 一起置顶", async t => 
     { workspace_id: "e", worktree: { repo_key: "repo", is_linked_worktree: true } },
   ]);
   assert.equal((await send("blocked"))[0].status, "blocked");
-  assert.deepEqual(calls, [{ method: "workspace.move_block",
-    params: { workspace_ids: ["b", "c", "e"], before_workspace_id: "a" } }]);
+  assert.deepEqual(calls, []);
 });
 
 test("启动 idle 不移动，working 后的 idle 算完成", async t => {
@@ -69,10 +72,10 @@ test("启动 idle 不移动，working 后的 idle 算完成", async t => {
   for (const status of ["idle", "working"]) assert.deepEqual(await send(status), []);
   assert.deepEqual(calls, []);
   assert.equal((await send("idle"))[0].status, "done");
-  assert.deepEqual(calls, [{ method: "workspace.move", params: { workspace_id: "c", insert_index: 0 } }]);
+  assert.deepEqual(calls, []);
 });
 
-test("已经置顶或 pane 消失时保留通知，不移动", async t => {
+test("已经排在首位或 pane 消失时保留通知，不移动", async t => {
   const { send, calls, snapshot } = await fixture(t);
   snapshot.workspaces.reverse();
   assert.equal((await send("blocked"))[0].status, "blocked");
@@ -82,13 +85,17 @@ test("已经置顶或 pane 消失时保留通知，不移动", async t => {
   assert.deepEqual(calls, []);
 });
 
-test("较早的快照晚返回时不重复置顶或覆盖新通知", { timeout: 5000 }, async t => {
-  const { send, calls, pause } = await fixture(t);
+test("较早的快照晚返回时不覆盖新通知", { timeout: 5000 }, async t => {
+  const { send, calls, snapshot, pause } = await fixture(t);
+  snapshot.panes[0].terminal_title = "old";
   const pending = pause();
   const first = send("blocked");
   const resume = await pending;
+  snapshot.panes[0].terminal_title = "new";
   await send("done");
   resume();
-  assert.equal((await first)[0].status, "done");
-  assert.equal(calls.length, 1);
+  const [entry] = await first;
+  assert.equal(entry.status, "done");
+  assert.equal(entry.pane_title, "new");
+  assert.deepEqual(calls, []);
 });
