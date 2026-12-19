@@ -7,12 +7,11 @@ pane 不出现在列表里，最多展示 10 条；**notifications** tab 记录�
 
 替代 herdr 内置 toast 的两个痛点：toast 5 秒自动消失、点击常来不及。
 
-## 交互设计（0.7.0）
+## 交互设计（0.8.0）
 
 - **默认不打开**——收到通知时不弹窗，不切换焦点
-- **自动置顶 workspace**——每次完成或需要输入时，把对应 workspace 移到 Spaces 顶部。
-  Herdr 已分组的主目录与 worktree 整组移动，其他 workspace 保持相对顺序。
-  同一服务的所有客户端共享顺序。快照或移动失败时仍保留通知。
+- 完成或受阻时只记录通知，保留 workspace 顺序。要让需要处理的 Agent 排在前面，
+  可在 Herdr 左侧 Agents 面板点击 `grouped` 切换到 `priority`。
 - **`Alt+o` toggle 浮层**（plugin action，`placement="popup"`，等价 zellij float：
   session 级浮窗、不进平铺布局、无 pane id）
 - **默认展示 recently agents tab**；`Tab` / `Shift+Tab` 在两个 tab 间切换
