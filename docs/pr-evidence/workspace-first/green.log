@@ -1,0 +1,16 @@
+✔ 完成时只置顶所在 workspace，不切焦点 (34.717167ms)
+✔ 受阻时连同主 workspace 和其他 worktree 一起置顶 (34.418417ms)
+✔ 启动 idle 不移动，working 后的 idle 算完成 (102.996125ms)
+✔ 已经置顶或 pane 消失时保留通知，不移动 (67.684458ms)
+✔ 较早的快照晚返回时不重复置顶或覆盖新通知 (76.96825ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 358.389042
+ABCD w1:p1 [None, False, True, None]
+DABC w1:p1 [None, None, False, True]
+BCDA w1:p1 [False, True, None, None]

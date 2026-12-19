@@ -119,7 +119,7 @@ function main() {
   const workspaceId = data.workspace_id || context.workspace_id || null;
 
   let recorded = false;
-  mutateState((state) => {
+  const saved = mutateState((state) => {
     state.seq += 1;
     state.working = state.working || [];
     if (status === "working") {
@@ -152,7 +152,7 @@ function main() {
     recorded = true;
   });
 
-  if (recorded) enrichEntry(paneId).catch(() => {});
+  if (recorded) enrichEntry(paneId, saved.seq).catch(() => {});
 }
 
 function upsertNotification(state, { paneId, agent, status, workspaceId }) {
@@ -172,7 +172,7 @@ function upsertNotification(state, { paneId, agent, status, workspaceId }) {
 // Best-effort enrichment: one snapshot RPC, then a locked merge. Fields the
 // snapshot cannot provide (pane already gone, no agent_session yet) are
 // simply left unset — the strip skips missing pieces.
-async function enrichEntry(paneId) {
+async function enrichEntry(paneId, seq) {
   const response = await rpc("session.snapshot", {}, 4000);
   // rpc resolves the full response envelope ({id, result}); the snapshot
   // method nests its payload once more: result.snapshot.{agents,workspaces,…}.
@@ -180,6 +180,8 @@ async function enrichEntry(paneId) {
   const agents = snap.agents;
   const agent = agents.find((a) => a.pane_id === paneId);
   const workspaces = Array.isArray(snap.workspaces) ? snap.workspaces : [];
+  const panes = snap.panes || [];
+  const pane = panes.find((p) => p.pane_id === paneId);
   const tabs = Array.isArray(snap.tabs) ? snap.tabs : [];
   const wsLabel = (id) => {
     const ws = workspaces.find((w) => w.workspace_id === id);
@@ -204,9 +206,9 @@ async function enrichEntry(paneId) {
     }
   }
 
-  mutateState((state) => {
+  const updated = mutateState((state) => {
     const entry = (state.notifications || []).find((n) => n.pane_id === paneId);
-    if (!entry) return; // removed while we were fetching
+    if (entry?.seq !== seq) return;
     state.seq += 1;
     if (agent) {
       entry.agent = agent.agent || entry.agent;
@@ -216,7 +218,6 @@ async function enrichEntry(paneId) {
       entry.tab = tabLabel(agent.workspace_id, agent.tab_id) || null;
     } else {
       // Pane no longer reports agent info; fall back to pane list for titles.
-      const pane = panes.find((p) => p.pane_id === paneId);
       if (pane) {
         entry.pane_title = pane.terminal_title || pane.title || null;
         entry.cwd = pane.cwd || null;
@@ -226,7 +227,24 @@ async function enrichEntry(paneId) {
     if (sessionName) entry.session_name = sessionName;
     if (sessionId) entry.session = sessionId;
   });
-}
+  if (updated.notifications.at(-1)?.seq !== seq) return;
+  const id = agent?.workspace_id || pane?.workspace_id;
+  const target = workspaces.find(w => w.workspace_id === id);
+  if (!target || target === workspaces[0]) return;
 
+  // 和 Herdr 侧栏一致，只有主目录和 linked worktree 同时存在时才成组。
+  const key = target.worktree?.repo_key;
+  const group = key ? workspaces.filter(w => w.worktree?.repo_key === key) : [];
+  if (group.some(w => w.worktree.is_linked_worktree) &&
+      group.some(w => !w.worktree.is_linked_worktree)) {
+    if (group[0] === workspaces[0]) return;
+    await rpc("workspace.move_block", {
+      workspace_ids: group.map(w => w.workspace_id),
+      before_workspace_id: workspaces[0].workspace_id,
+    });
+  } else {
+    await rpc("workspace.move", { workspace_id: id, insert_index: 0 });
+  }
+}
 
 main();
