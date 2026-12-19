@@ -1,0 +1,26 @@
+✖ 完成时只置顶所在 workspace，不切焦点 (36.778375ms)
+✖ 受阻时连同主 workspace 和其他 worktree 一起置顶 (34.363958ms)
+✖ 启动 idle 不移动，working 后的 idle 算完成 (97.153333ms)
+✔ 已经置顶或 pane 消失时保留通知，不移动 (66.764417ms)
+✖ 较早的快照晚返回时不重复置顶或覆盖新通知 (64.303834ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 1
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 341.2115
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    actual: [],
+    expected: [ { method: 'workspace.move', params: [Object] } ],
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    actual: [],
+    expected: [ { method: 'workspace.move_block', params: [Object] } ],
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    actual: [],
+    expected: [ { method: 'workspace.move', params: [Object] } ],
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  0 !== 1
+    actual: 0,
+    expected: 1,
